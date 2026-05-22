@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontal Facial Harmony Calculator</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f6fa;
+            color: #2c3e50;
+        }
+        h1 { text-align: center; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #7f8c8d; margin-bottom: 30px; }
+        .upload-card {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            margin: 15px 0;
+        }
+        input[type="file"] {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        .file-button {
+            background: #3498db;
+            color: white;
+            padding: 12px 28px;
+            border-radius: 6px;
+            display: inline-block;
+            font-weight: 500;
+        }
+        .file-name { margin-top: 10px; color: #7f8c8d; font-size: 14px; }
+        select {
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            font-size: 15px;
+            margin: 10px;
+        }
+        button[type="submit"] {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        button[type="submit"]:hover { background: #219a52; }
+        button[type="submit"]:disabled { background: #95a5a6; cursor: not-allowed; }
+        #loading {
+            text-align: center;
+            padding: 40px;
+            color: #7f8c8d;
+        }
+        .results {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-top: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+        .score-box {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            color: white;
+            margin-bottom: 25px;
+        }
+        .score-label { font-size: 14px; opacity: 0.9; text-transform: uppercase; letter-spacing: 1px; }
+        .score-value { font-size: 48px; font-weight: bold; margin: 10px 0; }
+        .score-sub { font-size: 16px; opacity: 0.9; }
+        .result-image {
+            width: 100%;
+            max-width: 500px;
+            display: block;
+            margin: 0 auto 25px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        tr:hover { background: #f8f9fa; }
+        .tier-1 { color: #27ae60; font-weight: bold; }
+        .tier-2 { color: #2ecc71; }
+        .tier-3 { color: #f1c40f; }
+        .tier-4 { color: #e67e22; }
+        .tier-5 { color: #e74c3c; }
+        .tier-6, .tier-7 { color: #c0392b; font-weight: bold; }
+        .error { color: #e74c3c; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Frontal Facial Harmony Calculator</h1>
+    <p class="subtitle">Web-версия с авто-детекцией лица через MediaPipe</p>
+
+    <div class="upload-card">
+        <form id="uploadForm" enctype="multipart/form-data">
+            <div class="file-input-wrapper">
+                <div class="file-button">Выбрать фото</div>
+                <input type="file" name="image" accept="image/*" required onchange="updateFileName(this)">
+            </div>
+            <div class="file-name" id="fileName"></div>
+
+            <div>
+                <label>Пол:</label>
+                <select name="gender">
+                    <option value="male">Мужской</option>
+                    <option value="female">Женский</option>
+                </select>
+            </div>
+
+            <button type="submit" id="submitBtn">Анализировать</button>
+        </form>
+    </div>
+
+    <div id="loading" style="display:none;">
+        <div>Анализируем лицо...</div>
+        <div style="font-size:12px; margin-top:8px;">MediaPipe обрабатывает 468 точек</div>
+    </div>
+
+    <div id="results" style="display:none;">
+        <div class="score-box">
+            <div class="score-label">Harmony Score</div>
+            <div class="score-value" id="score">0.0</div>
+            <div class="score-sub">из 10</div>
+        </div>
+
+        <img id="resultImage" class="result-image" alt="Face with landmarks">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Параметр</th>
+                    <th>Значение</th>
+                    <th>Tier</th>
+                    <th>Очки</th>
+                </tr>
+            </thead>
+            <tbody id="detailsTable"></tbody>
+        </table>
+    </div>
+
+    <div id="errorBox" class="error" style="display:none;"></div>
+
+    <script>
+        function updateFileName(input) {
+            document.getElementById('fileName').textContent = input.files[0]?.name || '';
+        }
+
+        document.getElementById('uploadForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('errorBox').style.display = 'none';
+
+            try {
+                const formData = new FormData(e.target);
+                const res = await fetch('/analyze', { method: 'POST', body: formData });
+                const data = await res.json();
+
+                document.getElementById('loading').style.display = 'none';
+                btn.disabled = false;
+
+                if (data.error) {
+                    document.getElementById('errorBox').textContent = data.error;
+                    document.getElementById('errorBox').style.display = 'block';
+                    return;
+                }
+
+                document.getElementById('score').textContent = data.result.harmony_score_10.toFixed(2);
+                document.getElementById('resultImage').src = 'data:image/png;base64,' + data.image;
+
+                const tbody = document.getElementById('detailsTable');
+                tbody.innerHTML = '';
+
+                for (const [feature, info] of Object.entries(data.result.details)) {
+                    const row = tbody.insertRow();
+                    row.insertCell(0).textContent = feature;
+                    row.insertCell(1).textContent = typeof info.value === 'number' ? info.value.toFixed(3) : info.value;
+                    const tierCell = row.insertCell(2);
+                    tierCell.textContent = info.tier;
+                    tierCell.className = 'tier-' + info.tier;
+                    row.insertCell(3).textContent = info.points;
+                }
+
+                document.getElementById('results').style.display = 'block';
+            } catch (err) {
+                document.getElementById('loading').style.display = 'none';
+                btn.disabled = false;
+                document.getElementById('errorBox').textContent = 'Ошибка сети: ' + err.message;
+                document.getElementById('errorBox').style.display = 'block';
+            }
+        };
+    </script>
+</body>
+</html>
